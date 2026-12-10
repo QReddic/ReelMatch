@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ReelMatch</title>
+
+  <!-- iOS PWA Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ReelMatch" />
+  <meta name="theme-color" content="#09090b" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23f43f5e'/%3E%3Cstop offset='100%25' stop-color='%23f59e0b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='%2309090b'/%3E%3Crect x='36' y='36' width='440' height='440' rx='92' fill='url(%23g)'/%3E%3Cpath d='M180 156l184 100-184 100V156z' fill='%23ffffff'/%3E%3C/svg%3E" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Firebase Compat SDKs (App + Realtime Database) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: #09090b;
+      color: #fafafa;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+    .safe-top {
+      padding-top: max(env(safe-area-inset-top), 12px);
+    }
+    .safe-bottom {
+      padding-bottom: max(env(safe-area-inset-bottom), 14px);
+    }
+    .card-shadow {
+      box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.82); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-[100dvh] w-full max-w-md mx-auto relative bg-zinc-950">
+
+  <!-- TOP HEADER -->
+  <header class="safe-top px-4 pb-2 flex items-center justify-between z-20 shrink-0">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center shadow-lg shadow-rose-500/20">
+        <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M8 5v14l11-7z"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-lg font-extrabold tracking-tight leading-none bg-gradient-to-r from-white to-zinc-300 bg-clip-text text-transparent">ReelMatch</h1>
+        <div class="flex items-center gap-1 mt-0.5">
+          <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+          <span id="syncText" class="text-[10px] font-medium text-zinc-400">Connecting...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Profile Switcher Pill -->
+    <div class="flex items-center bg-zinc-900 p-1 rounded-full border border-zinc-800">
+      <button id="btnProfileQuincy" onclick="switchProfile('quincy')"
+        class="px-3 py-1 rounded-full text-xs font-bold transition-all">
+        Quincy
+      </button>
+      <button id="btnProfileMary" onclick="switchProfile('mary')"
+        class="px-3 py-1 rounded-full text-xs font-bold transition-all">
+        Mary
+      </button>
+    </div>
+
+    <!-- Filter Settings Button -->
+    <button onclick="openFilters()" aria-label="Filters"
+      class="relative w-9 h-9 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-300 active:scale-95 transition">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+      </svg>
+      <span id="filterBadge" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-zinc-950"></span>
+    </button>
+  </header>
+
+  <!-- MAIN CONTENT AREA -->
+  <main class="flex-1 relative overflow-hidden flex flex-col">
+
+    <!-- VIEW 1: SWIPE DECK -->
+    <section id="viewDiscover" class="flex-1 flex flex-col px-4 pt-1 pb-2 overflow-hidden">
+      <!-- Active Filter Summary Strip -->
+      <div id="activeFilterStrip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2 shrink-0 text-[11px]"></div>
+
+      <!-- Card Stack Container -->
+      <div id="cardStack" class="relative flex-1 w-full rounded-3xl">
+        <!-- Cards injected dynamically -->
+      </div>
+
+      <!-- Action Buttons -->
+      <div id="actionBar" class="pt-3 pb-1 flex items-center justify-center gap-5 shrink-0">
+        <button onclick="triggerSwipe('left')" aria-label="Pass"
+          class="w-15 h-15 p-3.5 rounded-full bg-zinc-900 border border-zinc-800 text-rose-500 shadow-lg active:scale-90 transition flex items-center justify-center">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+
+        <button onclick="openDetailsModal()" aria-label="Details"
+          class="w-11 h-11 rounded-full bg-zinc-900 border border-zinc-800 text-sky-400 shadow-md active:scale-90 transition flex items-center justify-center">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+        </button>
+
+        <button onclick="triggerSwipe('right')" aria-label="Like"
+          class="w-15 h-15 p-3.5 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/25 active:scale-90 transition flex items-center justify-center">
+          <svg class="w-7 h-7" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- VIEW 2: MATCHES (WATCH TOGETHER) -->
+    <section id="viewMatches" class="hidden flex-1 flex flex-col px-4 pt-1 pb-2 overflow-hidden">
+      <div class="flex items-center justify-between pb-2.5 shrink-0">
+        <div>
+          <h2 class="text-base font-bold text-white">Watch Together</h2>
+          <p class="text-xs text-zinc-400">Liked by both Quincy &amp; Mary</p>
+        </div>
+        <span id="matchCountPill" class="px-2.5 py-1 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs font-bold">0 Matches</span>
+      </div>
+
+      <div id="matchesList" class="flex-1 overflow-y-auto no-scrollbar space-y-3 pb-4">
+        <!-- Matches injected dynamically -->
+      </div>
+    </section>
+
+    <!-- VIEW 3: MY LIKES -->
+    <section id="viewLikes" class="hidden flex-1 flex flex-col px-4 pt-1 pb-2 overflow-hidden">
+      <div class="flex items-center justify-between pb-2.5 shrink-0">
+        <div>
+          <h2 id="myLikesTitle" class="text-base font-bold text-white">Quincy's Likes</h2>
+          <p class="text-xs text-zinc-400">Your personal right-swipes</p>
+        </div>
+        <span id="myLikesCountPill" class="px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-300 text-xs font-bold">0 Saved</span>
+      </div>
+
+      <div id="myLikesList" class="flex-1 overflow-y-auto no-scrollbar space-y-2.5 pb-4">
+        <!-- Personal likes injected dynamically -->
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM TAB NAVIGATION -->
+  <nav class="safe-bottom bg-zinc-950/95 backdrop-blur-md border-t border-zinc-900 px-6 pt-2 flex items-center justify-around shrink-0 z-20">
+    <button onclick="switchTab('discover')" id="tabDiscover"
+      class="flex flex-col items-center gap-0.5 text-rose-500 transition">
+      <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+        <path d="M17.66 11.2c-.23-.3-.51-.56-.77-.82-.67-.6-1.43-1.03-2.07-1.66C13.33 7.26 13 4.85 13.95 3c-.95.23-1.78.75-2.49 1.32-2.59 2.08-3.61 5.75-2.39 8.9.04.1.08.2.08.33 0 .22-.15.42-.35.5-.23.1-.47.04-.66-.12a.58.58 0 01-.14-.17c-1.13-1.43-1.31-3.48-.55-5.12C5.78 10 4.87 12.3 5 14.47c.06.5.12 1 .29 1.5.14.6.41 1.2.71 1.73 1.08 1.73 2.95 2.97 4.96 3.22 2.14.27 4.43-.12 6.07-1.6 1.83-1.66 2.47-4.32 1.53-6.6l-.13-.26c-.21-.46-.77-1.26-.77-1.26z"/>
+      </svg>
+      <span class="text-[10px] font-bold">Discover</span>
+    </button>
+
+    <button onclick="switchTab('matches')" id="tabMatches"
+      class="relative flex flex-col items-center gap-0.5 text-zinc-500 transition">
+      <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+      </svg>
+      <span id="navMatchBadge" class="hidden absolute -top-1 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center">0</span>
+      <span class="text-[10px] font-bold">Matches</span>
+    </button>
+
+    <button onclick="switchTab('likes')" id="tabLikes"
+      class="flex flex-col items-center gap-0.5 text-zinc-500 transition">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
+      </svg>
+      <span class="text-[10px] font-bold">My List</span>
+    </button>
+  </nav>
+
+  <!-- FILTER DRAWER MODAL -->
+  <div id="filterModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end justify-center">
+    <div class="w-full max-w-md bg-zinc-900 border-t border-zinc-800 rounded-t-3xl p-5 safe-bottom max-h-[88dvh] flex flex-col">
+      <div class="flex items-center justify-between pb-3 border-b border-zinc-800 shrink-0">
+        <div>
+          <h3 id="filterModalTitle" class="text-base font-extrabold text-white">Quincy's Preferences</h3>
+          <p class="text-xs text-zinc-400">Saved per profile across devices</p>
+        </div>
+        <button onclick="closeFilters()" class="w-8 h-8 rounded-full bg-zinc-800 text-zinc-300 flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto no-scrollbar py-4 space-y-5">
+        <!-- Content Type -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">Content Type</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="setMediaType('all')" id="typeAll" class="py-2 rounded-xl text-xs font-bold border transition">Movies &amp; TV</button>
+            <button onclick="setMediaType('movie')" id="typeMovie" class="py-2 rounded-xl text-xs font-bold border transition">Movies Only</button>
+            <button onclick="setMediaType('tv')" id="typeTv" class="py-2 rounded-xl text-xs font-bold border transition">TV Shows Only</button>
+          </div>
+        </div>
+
+        <!-- Streaming Services -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-xs font-bold uppercase tracking-wider text-zinc-400">Streaming Apps (US)</label>
+            <button onclick="selectAllServices()" class="text-[11px] font-semibold text-rose-400">Select All</button>
+          </div>
+          <div id="serviceGrid" class="grid grid-cols-2 gap-2"></div>
+        </div>
+
+        <!-- Categories / Genres -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-xs font-bold uppercase tracking-wider text-zinc-400">Categories / Genres</label>
+            <button onclick="clearGenres()" class="text-[11px] font-semibold text-zinc-400">All Genres</button>
+          </div>
+          <div id="genreGrid" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- Reset Controls -->
+        <div class="pt-2 border-t border-zinc-800">
+          <button onclick="resetProfileSwipes()" class="w-full py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-bold text-rose-400 active:scale-[0.99] transition">
+            Reset <span id="resetProfileName">Quincy</span>'s Swipe History
+          </button>
+        </div>
+      </div>
+
+      <button onclick="applyAndCloseFilters()" class="mt-3 w-full py-3.5 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 text-white font-extrabold text-sm shadow-lg shrink-0 active:scale-[0.99] transition">
+        Apply &amp; Refresh Deck
+      </button>
+    </div>
+  </div>
+
+  <!-- DETAILS MODAL -->
+  <div id="detailsModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-end justify-center">
+    <div class="w-full max-w-md bg-zinc-900 border-t border-zinc-800 rounded-t-3xl overflow-hidden safe-bottom max-h-[85dvh] flex flex-col">
+      <div id="detailsContent" class="overflow-y-auto no-scrollbar p-5 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- IT'S A MATCH CELEBRATION OVERLAY -->
+  <div id="matchOverlay" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-5">
+    <div class="w-full max-w-sm bg-zinc-900 border border-rose-500/40 rounded-3xl p-6 text-center animate-pop shadow-2xl shadow-rose-500/20">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/20 text-rose-400 text-xs font-extrabold uppercase tracking-wider mb-3">
+        <span>🎬</span> Quincy &amp; Mary Matched!
+      </div>
+      <h2 class="text-3xl font-black bg-gradient-to-r from-rose-400 via-amber-300 to-emerald-400 bg-clip-text text-transparent mb-2">
+        It's a Match!
+      </h2>
+      <p class="text-xs text-zinc-400 mb-4">You both swiped right on this title.</p>
+
+      <div class="relative w-36 h-52 mx-auto rounded-2xl overflow-hidden shadow-xl border border-white/10 mb-4">
+        <img id="matchPoster" src="" alt="" class="w-full h-full object-cover" />
+      </div>
+
+      <h3 id="matchTitle" class="text-lg font-extrabold text-white leading-snug mb-1"></h3>
+      <p id="matchMeta" class="text-xs text-zinc-400 mb-4"></p>
+
+      <div id="matchProviders" class="flex flex-wrap justify-center gap-1.5 mb-5"></div>
+
+      <div class="space-y-2.5">
+        <a id="matchWatchBtn" href="#" target="_blank" rel="noopener noreferrer"
+          class="block w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-extrabold text-sm shadow-lg">
+          Watch Now
+        </a>
+        <button onclick="closeMatchOverlay()"
+          class="w-full py-3 rounded-2xl bg-zinc-800 text-zinc-200 font-bold text-sm">
+          Keep Swiping
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. CONFIGURATION (TMDB + FIREBASE)
+    // =========================================================
+    const TMDB_READ_TOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiIzZjJiOGMxZmFhYWEyNDYwMTA5NjZmYzZjMDVkMmNlNyIsIm5iZiI6MTc5Njk0MDYzMC45NDgsInN1YiI6IjZiMWIyMzU2NjE2NzE0YmUwZGUyYzdmNCIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.qvkdeeqRgJTwf2Wml0j24_t6Tpb6BqhQe5jDdsnUTlQ";
+    const TMDB_BASE = "https://api.themoviedb.org/3";
+    const IMG_BASE = "https://image.tmdb.org/t/p/w780";
+    const IMG_SMALL = "https://image.tmdb.org/t/p/w342";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDaSkPWyvRKW5XVMxDiufvmYACPZUJ-wEY",
+      authDomain: "reelmatch-aeba1.firebaseapp.com",
+      databaseURL: "https://reelmatch-aeba1-default-rtdb.firebaseio.com",
+      projectId: "reelmatch-aeba1",
+      storageBucket: "reelmatch-aeba1.firebasestorage.app",
+      messagingSenderId: "977346771549",
+      appId: "1:977346771549:web:d6856e9efe3e6220202bb4",
+      measurementId: "G-PQBYQQG99Q"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // US Watch Provider IDs on TMDB
+    const STREAMING_SERVICES = [
+      { id: 350, name: "Apple TV+", color: "bg-zinc-700 text-white" },
+      { id: 8,   name: "Netflix",   color: "bg-red-600 text-white" },
+      { id: 15,  name: "Hulu",      color: "bg-emerald-600 text-white" },
+      { id: 1899,name: "Max",       color: "bg-indigo-600 text-white" },
+      { id: 337, name: "Disney+",   color: "bg-blue-600 text-white" },
+      { id: 9,   name: "Prime Video", color: "bg-sky-600 text-white" },
+      { id: 386, name: "Peacock",   color: "bg-amber-600 text-white" },
+      { id: 531, name: "Paramount+",color: "bg-blue-700 text-white" }
+    ];
+
+    // Unified Categories (handles both Movie & TV genre IDs seamlessly)
+    const CATEGORIES = [
+      { key: "action",   label: "Action & Adventure", movieIds: [28, 12], tvIds: [10759] },
+      { key: "comedy",   label: "Comedy",             movieIds: [35],     tvIds: [35] },
+      { key: "drama",    label: "Drama",              movieIds: [18],     tvIds: [18] },
+      { key: "scifi",    label: "Sci-Fi & Fantasy",   movieIds: [878, 14],tvIds: [10765] },
+      { key: "thriller", label: "Thriller & Mystery", movieIds: [53, 9648],tvIds: [9648] },
+      { key: "crime",    label: "Crime",              movieIds: [80],     tvIds: [80] },
+      { key: "horror",   label: "Horror",             movieIds: [27],     tvIds: [27, 9648] },
+      { key: "romance",  label: "Romance",            movieIds: [10749],  tvIds: [10749] },
+      { key: "family",   label: "Family & Animation", movieIds: [10751, 16], tvIds: [10751, 16] },
+      { key: "doc",      label: "Documentary",        movieIds: [99],     tvIds: [99] }
+    ];
+
+    // =========================================================
+    // 2. APP STATE
+    // =========================================================
+    let currentUser = localStorage.getItem("reelmatch_active_user") || "quincy";
+    let currentTab = "discover";
+
+    const defaultPrefs = () => ({
+      mediaType: "all", // 'all' | 'movie' | 'tv'
+      services: [350, 8, 15, 1899, 337, 9],
+      genres: [] // empty = all genres
+    });
+
+    let householdData = {
+      users: {
+        quincy: { likes: {}, passes: {}, prefs: defaultPrefs() },
+        mary:   { likes: {}, passes: {}, prefs: defaultPrefs() }
+      },
+      matches: {}
+    };
+
+    let deck = [];
+    let isFetchingDeck = false;
+    let pageTracker = { movie: 1, tv: 1 };
+    let seenCelebratedMatches = new Set(JSON.parse(localStorage.getItem("reelmatch_celebrated") || "[]"));
+
+    // =========================================================
+    // 3. FIREBASE REALTIME SYNC
+    // =========================================================
+    function initFirebaseSync() {
+      const rootRef = db.ref("reelmatch_household");
+
+      db.ref(".info/connected").on("value", (snap) => {
+        const dot = document.getElementById("syncDot");
+        const txt = document.getElementById("syncText");
+        if (snap.val() === true) {
+          dot.className = "w-1.5 h-1.5 rounded-full bg-emerald-400";
+          txt.textContent = "Live Sync";
+        } else {
+          dot.className = "w-1.5 h-1.5 rounded-full bg-amber-400";
+          txt.textContent = "Offline / Syncing";
+        }
+      });
+
+      rootRef.on("value", (snapshot) => {
+        const val = snapshot.val() || {};
+        const prevMatches = { ...householdData.matches };
+
+        householdData.users.quincy = {
+          likes:  (val.users && val.users.quincy && val.users.quincy.likes) || {},
+          passes: (val.users && val.users.quincy && val.users.quincy.passes) || {},
+          prefs:  { ...defaultPrefs(), ...(val.users && val.users.quincy && val.users.quincy.prefs) }
+        };
+        householdData.users.mary = {
+          likes:  (val.users && val.users.mary && val.users.mary.likes) || {},
+          passes: (val.users && val.users.mary && val.users.mary.passes) || {},
+          prefs:  { ...defaultPrefs(), ...(val.users && val.users.mary && val.users.mary.prefs) }
+        };
+        householdData.matches = val.matches || {};
+
+        // Ensure arrays exist in prefs
+        ["quincy", "mary"].forEach(u => {
+          if (!Array.isArray(householdData.users[u].prefs.services)) {
+            householdData.users[u].prefs.services = defaultPrefs().services;
+          }
+          if (!Array.isArray(householdData.users[u].prefs.genres)) {
+            householdData.users[u].prefs.genres = [];
+          }
+        });
+
+        // Detect brand new match synced in real-time
+        Object.keys(householdData.matches).forEach(matchKey => {
+          if (!prevMatches[matchKey] && !seenCelebratedMatches.has(matchKey)) {
+            seenCelebratedMatches.add(matchKey);
+            localStorage.setItem("reelmatch_celebrated", JSON.stringify([...seenCelebratedMatches]));
+            showMatchCelebration(householdData.matches[matchKey]);
+          }
+        });
+
+        updateBadgesAndLists();
+        renderFilterSummary();
+
+        if (deck.length === 0 && !isFetchingDeck) {
+          resetAndFetchDeck();
+        }
+      });
+    }
+
+    // =========================================================
+    // 4. TMDB DISCOVERY ENGINE
+    // =========================================================
+    async function tmdbFetch(endpoint, params = {}) {
+      const url = new URL(`${TMDB_BASE}${endpoint}`);
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") {
+          url.searchParams.set(k, v);
+        }
+      });
+
+      const res = await fetch(url.toString(), {
+        headers: {
+          Authorization: `Bearer ${TMDB_READ_TOKEN}`,
+          "Content-Type": "application/json;charset=utf-8"
+        }
+      });
+      if (!res.ok) throw new Error(`TMDB Error: ${res.status}`);
+      return res.json();
+    }
+
+    function resetAndFetchDeck() {
+      deck = [];
+      pageTracker = { movie: 1, tv: 1 };
+      renderCardStack();
+      fetchMoreCards();
+    }
+
+    async function fetchMoreCards() {
+      if (isFetchingDeck) return;
+      isFetchingDeck = true;
+      renderCardStack();
+
+      try {
+        const user = householdData.users[currentUser];
+        const prefs = user.prefs;
+        const providerParam = prefs.services.length > 0 ? prefs.services.join("|") : "";
+
+        const typesToFetch = prefs.mediaType === "all" ? ["movie", "tv"] : [prefs.mediaType];
+        let fetchedItems = [];
+
+        for (const type of typesToFetch) {
+          let genreParam = "";
+          if (prefs.genres.length > 0) {
+            const ids = prefs.genres.flatMap(gKey => {
+              const cat = CATEGORIES.find(c => c.key === gKey);
+              return cat ? (type === "movie" ? cat.movieIds : cat.tvIds) : [];
+            });
+            genreParam = [...new Set(ids)].join("|");
+          }
+
+          const data = await tmdbFetch(`/discover/${type}`, {
+            language: "en-US",
+            region: "US",
+            watch_region: "US",
+            with_watch_providers: providerParam,
+            with_watch_monetization_types: "flatrate",
+            with_genres: genreParam,
+            sort_by: "popularity.desc",
+            "vote_count.gte": 40,
+            page: pageTracker[type]
+          });
+
+          pageTracker[type] += 1;
+
+          const results = (data.results || [])
+            .filter(item => item.poster_path)
+            .map(item => normalizeTmdbItem(item, type));
+
+          fetchedItems.push(...results);
+        }
+
+        // Interleave movie & TV items naturally
+        fetchedItems.sort(() => Math.random() - 0.5);
+
+        // Filter out already liked, passed, or currently in deck
+        const existingDeckIds = new Set(deck.map(d => d.uid));
+        const fresh = fetchedItems.filter(item =>
+          !user.likes[item.uid] &&
+          !user.passes[item.uid] &&
+          !existingDeckIds.has(item.uid)
+        );
+
+        deck.push(...fresh);
+
+        // Enrich top 5 cards with exact US streaming provider badges
+        await enrichProvidersForTopCards(5);
+
+        // If all items on that page were already swiped, fetch next page automatically
+        if (deck.length < 3 && (pageTracker.movie <= 15 || pageTracker.tv <= 15)) {
+          isFetchingDeck = false;
+          return fetchMoreCards();
+        }
+      } catch (err) {
+        console.error("Deck fetch failed:", err);
+      } finally {
+        isFetchingDeck = false;
+        renderCardStack();
+      }
+    }
+
+    function normalizeTmdbItem(raw, mediaType) {
+      const uid = `${mediaType}_${raw.id}`;
+      const title = mediaType === "movie" ? raw.title : raw.name;
+      const dateStr = mediaType === "movie" ? raw.release_date : raw.first_air_date;
+      const year = dateStr ? dateStr.slice(0, 4) : "N/A";
+      const rating = raw.vote_average ? raw.vote_average.toFixed(1) : "NR";
+
+      const genreNames = (raw.genre_ids || [])
+        .map(id => {
+          const match = CATEGORIES.find(c =>
+            mediaType === "movie" ? c.movieIds.includes(id) : c.tvIds.includes(id)
+          );
+          return match ? match.label : null;
+        })
+        .filter(Boolean);
+
+      return {
+        uid,
+        id: raw.id,
+        mediaType,
+        title,
+        year,
+        rating,
+        overview: raw.overview || "No description available.",
+        poster: `${IMG_BASE}${raw.poster_path}`,
+        posterSmall: `${IMG_SMALL}${raw.poster_path}`,
+        genres: [...new Set(genreNames)].slice(0, 2),
+        providers: null, // Populated via watch/providers endpoint
+        watchLink: `https://www.themoviedb.org/${mediaType}/${raw.id}/watch?locale=US`
+      };
+    }
+
+    async function enrichProvidersForTopCards(count) {
+      const slice = deck.slice(0, count).filter(item => item.providers === null);
+      await Promise.all(slice.map(async (item) => {
+        try {
+          const data = await tmdbFetch(`/${item.mediaType}/${item.id}/watch/providers`);
+          const us = data.results && data.results.US;
+          if (us) {
+            if (us.link) item.watchLink = us.link;
+            const flatrate = us.flatrate || [];
+            const matched = flatrate
+              .map(p => STREAMING_SERVICES.find(s => s.id === p.provider_id))
+              .filter(Boolean);
+            item.providers = matched.length > 0
+              ? matched.map(m => m.name)
+              : flatrate.slice(0, 2).map(p => p.provider_name);
+          } else {
+            item.providers = [];
+          }
+        } catch {
+          item.providers = [];
+        }
+      }));
+    }
+
+    // =========================================================
+    // 5. SWIPE GESTURES & MATCH LOGIC
+    // =========================================================
+    function renderCardStack() {
+      const container = document.getElementById("cardStack");
+      container.innerHTML = "";
+
+      if (deck.length === 0) {
+        container.innerHTML = `
+          <div class="w-full h-full rounded-3xl bg-zinc-900/90 border border-zinc-800 flex flex-col items-center justify-center p-6 text-center">
+            ${isFetchingDeck ? `
+              <div class="w-10 h-10 border-4 border-rose-500 border-t-transparent rounded-full animate-spin mb-4"></div>
+              <p class="text-sm font-bold text-white">Finding fresh titles...</p>
+              <p class="text-xs text-zinc-400 mt-1">Checking your selected streaming apps</p>
+            ` : `
+              <div class="text-4xl mb-3">🍿</div>
+              <h3 class="text-base font-extrabold text-white">You're all caught up!</h3>
+              <p class="text-xs text-zinc-400 mt-1 mb-4">No more titles match your current filters.</p>
+              <button onclick="openFilters()" class="px-4 py-2.5 rounded-xl bg-rose-500 text-white text-xs font-bold">Adjust Filters</button>
+            `}
+          </div>
+        `;
+        return;
+      }
+
+      // Render top 2 cards for smooth stacked depth
+      const visibleCards = deck.slice(0, 2).reverse();
+      visibleCards.forEach((item, idx) => {
+        const isTop = idx === visibleCards.length - 1;
+        const card = document.createElement("div");
+        card.className = `absolute inset-0 rounded-3xl overflow-hidden bg-zinc-900 card-shadow transition-transform duration-200 ${
+          isTop ? "z-10 cursor-grab active:cursor-grabbing" : "z-0 scale-[0.96] translate-y-2 opacity-70"
+        }`;
+        if (isTop) card.id = "topSwipeCard";
+
+        const providerBadges = (item.providers || []).map(name => {
+          const svc = STREAMING_SERVICES.find(s => s.name === name);
+          const cls = svc ? svc.color : "bg-zinc-800 text-zinc-200";
+          return `<span class="px-2.5 py-1 rounded-lg text-[11px] font-bold shadow ${cls}">${name}</span>`;
+        }).join("");
+
+        card.innerHTML = `
+          <img src="${item.poster}" alt="${item.title}" draggable="false"
+            class="w-full h-full object-cover pointer-events-none" />
+
+          <!-- Gradient Scrim -->
+          <div class="absolute inset-0 bg-gradient-to-t from-black via-black/45 to-transparent pointer-events-none"></div>
+
+          <!-- Swipe Stamp Overlays -->
+          <div id="stampLike" class="opacity-0 absolute top-7 left-6 border-4 border-emerald-400 text-emerald-400 font-black text-2xl px-3 py-1 rounded-xl -rotate-12 tracking-widest pointer-events-none">
+            WATCH
+          </div>
+          <div id="stampPass" class="opacity-0 absolute top-7 right-6 border-4 border-rose-500 text-rose-500 font-black text-2xl px-3 py-1 rounded-xl rotate-12 tracking-widest pointer-events-none">
+            PASS
+          </div>
+
+          <!-- Top Metadata Bar -->
+          <div class="absolute top-3.5 inset-x-3.5 flex items-center justify-between pointer-events-none">
+            <span class="px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-zinc-200 border border-white/10">
+              ${item.mediaType === "movie" ? "Movie" : "TV Series"}
+            </span>
+            <span class="px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-xs font-extrabold text-amber-400 border border-white/10">
+              ★ ${item.rating}
+            </span>
+          </div>
+
+          <!-- Bottom Card Info (Strictly blind — no partner hints) -->
+          <div class="absolute bottom-0 inset-x-0 p-5 pointer-events-none">
+            <div class="flex flex-wrap gap-1.5 mb-2.5">
+              ${providerBadges}
+            </div>
+            <h2 class="text-2xl font-black text-white leading-tight drop-shadow">${item.title}</h2>
+            <p class="text-xs font-semibold text-zinc-300 mt-1">
+              ${item.year}${item.genres.length ? " • " + item.genres.join(", ") : ""}
+            </p>
+            <p class="text-xs text-zinc-300/90 line-clamp-2 mt-2 leading-relaxed">
+              ${item.overview}
+            </p>
+          </div>
+        `;
+
+        if (isTop) attachSwipePhysics(card, item);
+        container.appendChild(card);
+      });
+    }
+
+    function attachSwipePhysics(card, item) {
+      let startX = 0, startY = 0, currentX = 0, isDragging = false;
+      const likeStamp = card.querySelector("#stampLike");
+      const passStamp = card.querySelector("#stampPass");
+
+      const onStart = (x, y) => {
+        startX = x;
+        startY = y;
+        isDragging = true;
+        card.style.transition = "none";
+      };
+
+      const onMove = (x, y) => {
+        if (!isDragging) return;
+        currentX = x - startX;
+        const rotate = currentX * 0.045;
+        card.style.transform = `translate3d(${currentX}px, ${(y - startY) * 0.25}px, 0) rotate(${rotate}deg)`;
+
+        const progress = Math.min(Math.abs(currentX) / 110, 1);
+        if (currentX > 0) {
+          likeStamp.style.opacity = progress;
+          passStamp.style.opacity = 0;
+        } else {
+          passStamp.style.opacity = progress;
+          likeStamp.style.opacity = 0;
+        }
+      };
+
+      const onEnd = () => {
+        if (!isDragging) return;
+        isDragging = false;
+        card.style.transition = "transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)";
+
+        if (currentX > 105) {
+          completeSwipe("right", item, card);
+        } else if (currentX < -105) {
+          completeSwipe("left", item, card);
+        } else {
+          card.style.transform = "translate3d(0,0,0) rotate(0deg)";
+          likeStamp.style.opacity = 0;
+          passStamp.style.opacity = 0;
+        }
+        currentX = 0;
+      };
+
+      card.addEventListener("touchstart", e => onStart(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+      card.addEventListener("touchmove", e => onMove(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+      card.addEventListener("touchend", onEnd);
+
+      card.addEventListener("mousedown", e => onStart(e.clientX, e.clientY));
+      window.addEventListener("mousemove", e => onMove(e.clientX, e.clientY));
+      window.addEventListener("mouseup", onEnd);
+    }
+
+    function triggerSwipe(direction) {
+      if (deck.length === 0) return;
+      const item = deck[0];
+      const card = document.getElementById("topSwipeCard");
+      if (!card) return;
+      card.style.transition = "transform 0.32s cubic-bezier(0.22, 1, 0.36, 1)";
+      completeSwipe(direction, item, card);
+    }
+
+    async function completeSwipe(direction, item, card) {
+      const flyX = direction === "right" ? window.innerWidth * 1.3 : -window.innerWidth * 1.3;
+      const rot = direction === "right" ? 22 : -22;
+      card.style.transform = `translate3d(${flyX}px, 40px, 0) rotate(${rot}deg)`;
+
+      // Remove from local deck immediately for snappy UI
+      deck.shift();
+      setTimeout(() => {
+        renderCardStack();
+        enrichProvidersForTopCards(4).then(() => {
+          if (deck.length > 0 && document.getElementById("topSwipeCard")) {
+            renderCardStack();
+          }
+        });
+      }, 220);
+
+      if (deck.length <= 4) {
+        fetchMoreCards();
+      }
+
+      // Persist to Firebase
+      const partner = currentUser === "quincy" ? "mary" : "quincy";
+      const cleanItem = {
+        uid: item.uid,
+        id: item.id,
+        mediaType: item.mediaType,
+        title: item.title,
+        year: item.year,
+        rating: item.rating,
+        overview: item.overview,
+        poster: item.poster,
+        posterSmall: item.posterSmall,
+        genres: item.genres || [],
+        providers: item.providers || [],
+        watchLink: item.watchLink,
+        timestamp: Date.now()
+      };
+
+      if (direction === "right") {
+        householdData.users[currentUser].likes[item.uid] = cleanItem;
+        await db.ref(`reelmatch_household/users/${currentUser}/likes/${item.uid}`).set(cleanItem);
+
+        // Check if partner already liked this item
+        if (householdData.users[partner].likes[item.uid]) {
+          const matchRecord = { ...cleanItem, matchedAt: Date.now() };
+          seenCelebratedMatches.add(item.uid);
+          localStorage.setItem("reelmatch_celebrated", JSON.stringify([...seenCelebratedMatches]));
+          await db.ref(`reelmatch_household/matches/${item.uid}`).set(matchRecord);
+          showMatchCelebration(matchRecord);
+        }
+      } else {
+        householdData.users[currentUser].passes[item.uid] = true;
+        await db.ref(`reelmatch_household/users/${currentUser}/passes/${item.uid}`).set(true);
+      }
+    }
+
+    // =========================================================
+    // 6. PROFILE, TABS, MATCHES & LISTS
+    // =========================================================
+    function switchProfile(user) {
+      currentUser = user;
+      localStorage.setItem("reelmatch_active_user", user);
+      updateProfileButtons();
+      renderFilterSummary();
+      updateBadgesAndLists();
+      resetAndFetchDeck();
+    }
+
+    function updateProfileButtons() {
+      const qBtn = document.getElementById("btnProfileQuincy");
+      const mBtn = document.getElementById("btnProfileMary");
+      if (currentUser === "quincy") {
+        qBtn.className = "px-3 py-1 rounded-full text-xs font-bold bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow transition-all";
+        mBtn.className = "px-3 py-1 rounded-full text-xs font-bold text-zinc-400 transition-all";
+      } else {
+        mBtn.className = "px-3 py-1 rounded-full text-xs font-bold bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow transition-all";
+        qBtn.className = "px-3 py-1 rounded-full text-xs font-bold text-zinc-400 transition-all";
+      }
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ["discover", "matches", "likes"].forEach(t => {
+        const view = document.getElementById(`view${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        const btn = document.getElementById(`tab${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        if (t === tab) {
+          view.classList.remove("hidden");
+          btn.classList.remove("text-zinc-500");
+          btn.classList.add("text-rose-500");
+        } else {
+          view.classList.add("hidden");
+          btn.classList.remove("text-rose-500");
+          btn.classList.add("text-zinc-500");
+        }
+      });
+      updateBadgesAndLists();
+    }
+
+    function updateBadgesAndLists() {
+      const matchesArr = Object.values(householdData.matches || {}).sort((a, b) => (b.matchedAt || 0) - (a.matchedAt || 0));
+      const myLikesArr = Object.values(householdData.users[currentUser].likes || {}).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+      const navBadge = document.getElementById("navMatchBadge");
+      if (matchesArr.length > 0) {
+        navBadge.textContent = matchesArr.length;
+        navBadge.classList.remove("hidden");
+      } else {
+        navBadge.classList.add("hidden");
+      }
+
+      document.getElementById("matchCountPill").textContent = `${matchesArr.length} ${matchesArr.length === 1 ? "Match" : "Matches"}`;
+      const capName = currentUser === "quincy" ? "Quincy" : "Mary";
+      document.getElementById("myLikesTitle").textContent = `${capName}'s Likes`;
+      document.getElementById("myLikesCountPill").textContent = `${myLikesArr.length} Saved`;
+
+      // Render Matches List
+      const matchesList = document.getElementById("matchesList");
+      if (matchesArr.length === 0) {
+        matchesList.innerHTML = `
+          <div class="rounded-2xl bg-zinc-900/70 border border-zinc-800/80 p-8 text-center mt-4">
+            <div class="text-3xl mb-2">💞</div>
+            <p class="text-sm font-bold text-white">No matches yet</p>
+            <p class="text-xs text-zinc-400 mt-1">When Quincy and Mary both swipe right on a movie or show, it appears here.</p>
+          </div>
+        `;
+      } else {
+        matchesList.innerHTML = matchesArr.map(m => `
+          <div class="flex gap-3 p-3 rounded-2xl bg-zinc-900 border border-zinc-800 items-center">
+            <img src="${m.posterSmall || m.poster}" alt="${m.title}" class="w-16 h-24 rounded-xl object-cover shrink-0 bg-zinc-800" />
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">${m.mediaType === "movie" ? "Movie" : "TV"}</span>
+                <span class="text-[11px] font-bold text-amber-400">★ ${m.rating}</span>
+              </div>
+              <h3 class="text-sm font-extrabold text-white truncate mt-1">${m.title}</h3>
+              <p class="text-[11px] text-zinc-400 truncate">${m.year}${m.genres && m.genres.length ? " • " + m.genres.join(", ") : ""}</p>
+              <div class="flex flex-wrap gap-1 mt-1.5">
+                ${(m.providers || []).slice(0, 2).map(p => `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400">${p}</span>`).join("")}
+              </div>
+            </div>
+            <div class="flex flex-col gap-1.5 shrink-0">
+              <a href="${m.watchLink}" target="_blank" rel="noopener noreferrer"
+                class="px-3 py-2 rounded-xl bg-emerald-500 text-white text-xs font-extrabold text-center shadow">
+                Watch
+              </a>
+              <button onclick="removeMatch('${m.uid}')" class="px-2 py-1 rounded-lg bg-zinc-800 text-zinc-400 text-[10px] font-semibold">
+                Watched
+              </button>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      // Render Personal Likes List
+      const myLikesList = document.getElementById("myLikesList");
+      if (myLikesArr.length === 0) {
+        myLikesList.innerHTML = `
+          <div class="rounded-2xl bg-zinc-900/70 border border-zinc-800/80 p-8 text-center mt-4">
+            <p class="text-sm font-bold text-white">No saved likes yet</p>
+            <p class="text-xs text-zinc-400 mt-1">Swipe right on titles you want to watch.</p>
+          </div>
+        `;
+      } else {
+        myLikesList.innerHTML = myLikesArr.map(item => `
+          <div class="flex gap-3 p-2.5 rounded-2xl bg-zinc-900 border border-zinc-800 items-center">
+            <img src="${item.posterSmall || item.poster}" alt="${item.title}" class="w-12 h-18 rounded-lg object-cover shrink-0 bg-zinc-800" />
+            <div class="flex-1 min-w-0">
+              <h4 class="text-sm font-bold text-white truncate">${item.title}</h4>
+              <p class="text-[11px] text-zinc-400">${item.mediaType === "movie" ? "Movie" : "TV"} • ${item.year} • ★ ${item.rating}</p>
+              <p class="text-[10px] text-zinc-500 truncate mt-0.5">${(item.providers || []).join(" • ")}</p>
+            </div>
+            <button onclick="removeLike('${item.uid}')" class="px-2.5 py-1.5 rounded-xl bg-zinc-800 text-zinc-400 text-xs font-bold">
+              Remove
+            </button>
+          </div>
+        `).join("");
+      }
+    }
+
+    async function removeMatch(uid) {
+      await db.ref(`reelmatch_household/matches/${uid}`).remove();
+    }
+
+    async function removeLike(uid) {
+      await db.ref(`reelmatch_household/users/${currentUser}/likes/${uid}`).remove();
+      await db.ref(`reelmatch_household/matches/${uid}`).remove();
+    }
+
+    // =========================================================
+    // 7. FILTER DRAWER & MODALS
+    // =========================================================
+    let draftPrefs = defaultPrefs();
+
+    function renderFilterSummary() {
+      const strip = document.getElementById("activeFilterStrip");
+      const prefs = householdData.users[currentUser].prefs;
+      const pills = [];
+
+      if (prefs.mediaType === "movie") pills.push("Movies");
+      if (prefs.mediaType === "tv") pills.push("TV Shows");
+
+      prefs.services.forEach(id => {
+        const svc = STREAMING_SERVICES.find(s => s.id === id);
+        if (svc) pills.push(svc.name);
+      });
+
+      prefs.genres.forEach(gKey => {
+        const cat = CATEGORIES.find(c => c.key === gKey);
+        if (cat) pills.push(cat.label);
+      });
+
+      strip.innerHTML = pills.map(label => `
+        <span class="px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300 font-semibold whitespace-nowrap">
+          ${label}
+        </span>
+      `).join("");
+    }
+
+    function openFilters() {
+      draftPrefs = JSON.parse(JSON.stringify(householdData.users[currentUser].prefs));
+      const capName = currentUser === "quincy" ? "Quincy" : "Mary";
+      document.getElementById("filterModalTitle").textContent = `${capName}'s Preferences`;
+      document.getElementById("resetProfileName").textContent = capName;
+      renderFilterControls();
+      document.getElementById("filterModal").classList.remove("hidden");
+    }
+
+    function closeFilters() {
+      document.getElementById("filterModal").classList.add("hidden");
+    }
+
+    function renderFilterControls() {
+      ["all", "movie", "tv"].forEach(type => {
+        const btn = document.getElementById(`type${type.charAt(0).toUpperCase() + type.slice(1)}`);
+        if (draftPrefs.mediaType === type) {
+          btn.className = "py-2 rounded-xl text-xs font-bold border border-rose-500 bg-rose-500/15 text-rose-400 transition";
+        } else {
+          btn.className = "py-2 rounded-xl text-xs font-bold border border-zinc-800 bg-zinc-950 text-zinc-400 transition";
+        }
+      });
+
+      const sGrid = document.getElementById("serviceGrid");
+      sGrid.innerHTML = STREAMING_SERVICES.map(svc => {
+        const active = draftPrefs.services.includes(svc.id);
+        return `
+          <button onclick="toggleService(${svc.id})"
+            class="px-3 py-2.5 rounded-xl text-xs font-bold border flex items-center justify-between transition ${
+              active ? "border-emerald-500/60 bg-emerald-500/15 text-white" : "border-zinc-800 bg-zinc-950 text-zinc-400"
+            }">
+            <span>${svc.name}</span>
+            <span>${active ? "✓" : ""}</span>
+          </button>
+        `;
+      }).join("");
+
+      const gGrid = document.getElementById("genreGrid");
+      gGrid.innerHTML = CATEGORIES.map(cat => {
+        const active = draftPrefs.genres.includes(cat.key);
+        return `
+          <button onclick="toggleGenre('${cat.key}')"
+            class="px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+              active ? "border-amber-400 bg-amber-400/20 text-amber-300" : "border-zinc-800 bg-zinc-950 text-zinc-400"
+            }">
+            ${cat.label}
+          </button>
+        `;
+      }).join("");
+    }
+
+    function setMediaType(type) {
+      draftPrefs.mediaType = type;
+      renderFilterControls();
+    }
+
+    function toggleService(id) {
+      if (draftPrefs.services.includes(id)) {
+        if (draftPrefs.services.length > 1) {
+          draftPrefs.services = draftPrefs.services.filter(s => s !== id);
+        }
+      } else {
+        draftPrefs.services.push(id);
+      }
+      renderFilterControls();
+    }
+
+    function selectAllServices() {
+      draftPrefs.services = STREAMING_SERVICES.map(s => s.id);
+      renderFilterControls();
+    }
+
+    function toggleGenre(key) {
+      if (draftPrefs.genres.includes(key)) {
+        draftPrefs.genres = draftPrefs.genres.filter(g => g !== key);
+      } else {
+        draftPrefs.genres.push(key);
+      }
+      renderFilterControls();
+    }
+
+    function clearGenres() {
+      draftPrefs.genres = [];
+      renderFilterControls();
+    }
+
+    async function applyAndCloseFilters() {
+      householdData.users[currentUser].prefs = draftPrefs;
+      await db.ref(`reelmatch_household/users/${currentUser}/prefs`).set(draftPrefs);
+      closeFilters();
+      renderFilterSummary();
+      resetAndFetchDeck();
+    }
+
+    async function resetProfileSwipes() {
+      await db.ref(`reelmatch_household/users/${currentUser}/likes`).remove();
+      await db.ref(`reelmatch_household/users/${currentUser}/passes`).remove();
+      closeFilters();
+      resetAndFetchDeck();
+    }
+
+    function openDetailsModal() {
+      if (deck.length === 0) return;
+      const item = deck[0];
+      const modal = document.getElementById("detailsModal");
+      const content = document.getElementById("detailsContent");
+
+      content.innerHTML = `
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-rose-400">${item.mediaType === "movie" ? "Movie" : "TV Show"} • ${item.year}</span>
+            <h3 class="text-xl font-black text-white mt-0.5">${item.title}</h3>
+            <p class="text-xs text-amber-400 font-bold mt-1">★ ${item.rating} TMDB Score</p>
+          </div>
+          <button onclick="closeDetailsModal()" class="w-8 h-8 rounded-full bg-zinc-800 text-zinc-300 flex items-center justify-center shrink-0">✕</button>
+        </div>
+
+        <div class="flex flex-wrap gap-1.5">
+          ${(item.providers || []).map(p => `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold">${p}</span>`).join("")}
+          ${(item.genres || []).map(g => `<span class="px-2.5 py-1 rounded-lg bg-zinc-800 text-zinc-300 text-xs font-semibold">${g}</span>`).join("")}
+        </div>
+
+        <p class="text-sm text-zinc-300 leading-relaxed">${item.overview}</p>
+
+        <div class="grid grid-cols-2 gap-3 pt-2">
+          <button onclick="closeDetailsModal(); triggerSwipe('left');" class="py-3 rounded-2xl bg-zinc-800 text-rose-400 font-extrabold text-sm">Pass</button>
+          <button onclick="closeDetailsModal(); triggerSwipe('right');" class="py-3 rounded-2xl bg-emerald-500 text-white font-extrabold text-sm">Like</button>
+        </div>
+      `;
+      modal.classList.remove("hidden");
+    }
+
+    function closeDetailsModal() {
+      document.getElementById("detailsModal").classList.add("hidden");
+    }
+
+    function showMatchCelebration(matchItem) {
+      document.getElementById("matchPoster").src = matchItem.poster;
+      document.getElementById("matchTitle").textContent = matchItem.title;
+      document.getElementById("matchMeta").textContent = `${matchItem.mediaType === "movie" ? "Movie" : "TV Series"} • ${matchItem.year} • ★ ${matchItem.rating}`;
+      document.getElementById("matchWatchBtn").href = matchItem.watchLink || "#";
+
+      document.getElementById("matchProviders").innerHTML = (matchItem.providers || [])
+        .map(p => `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-bold">${p}</span>`)
+        .join("");
+
+      document.getElementById("matchOverlay").classList.remove("hidden");
+    }
+
+    function closeMatchOverlay() {
+      document.getElementById("matchOverlay").classList.add("hidden");
+    }
+
+    // =========================================================
+    // 8. BOOTSTRAP & SERVICE WORKER REGISTRATION
+    // =========================================================
+    updateProfileButtons();
+    initFirebaseSync();
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
